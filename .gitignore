@@ -1,4 +1,4 @@
-node_modules/
-android/
-www/vendor/
+/node_modules/
+/android/
+/www/vendor/
 package-lock.json
