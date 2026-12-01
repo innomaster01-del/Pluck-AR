@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07080d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pluck AR</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--ink:#f4f1ea;--dim:#a3a8bb;--acc:#ffd166;--bg:#07080d}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;z-index:-1}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#07080dd9 45%)}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:#ffffff1f;border:1px solid #ffffff38;border-radius:999px;padding:0 13px;min-height:42px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation}
+select{appearance:none;-webkit-appearance:none;padding:0 14px}
+button:active{background:#ffffff40;transform:scale(.97)}
+.top{position:fixed;top:calc(10px + env(safe-area-inset-top));right:14px;left:14px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;font-size:13px;color:var(--dim);text-shadow:0 1px 6px #000}
+.top b{color:var(--ink);font-size:15px}
+#toast{position:fixed;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;padding:8px 14px;border-radius:14px;background:#000000a8;color:var(--ink);font-size:14px;text-align:center;pointer-events:none;opacity:0;transition:opacity .35s}
+#toast.on{opacity:1}
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 20%,#1b1f3a,#07080d 70%);z-index:5;overflow:auto;touch-action:pan-y}
+#intro .card{max-width:420px;text-align:center}
+#intro h1{font-size:40px;line-height:1.05;margin-bottom:14px;letter-spacing:-.5px}
+#intro p{color:#c9cbd8;margin-bottom:10px}
+#intro ol{text-align:right;color:#c9cbd8;padding-right:20px;margin:16px 0 20px}
+#intro li{margin-bottom:6px}
+#go{background:var(--acc);color:#1a1300;border:0;font-weight:700;font-size:18px;min-height:54px;padding:0 34px}
+#touchOnly{display:none;margin-top:12px;background:transparent}
+#msg{color:#ff8a8a;min-height:1.4em;margin-top:12px;font-size:14px}
+.small{font-size:13px;color:var(--dim)!important}
+.harp{width:180px;height:90px;margin:0 auto 18px;display:block}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+<canvas id="c"></canvas>
+
+<div class="top"><b id="status"></b><span id="count"></span></div>
+<div id="toast"></div>
+
+<div class="bar">
+  <button id="undo">↶ בטל</button>
+  <button id="clear">נקה</button>
+  <button id="demo">דוגמה</button>
+  <select id="inst" aria-label="כלי">
+    <option value="auto">כלי מתחלף</option>
+    <option value="harp">נבל</option>
+    <option value="bell">פעמון</option>
+    <option value="guitar">גיטרה</option>
+    <option value="synth">סינת׳</option>
+    <option value="marimba">מרימבה</option>
+  </select>
+  <select id="scale" aria-label="סולם">
+    <option value="pent">פנטטוני</option>
+    <option value="major">מז׳ור</option>
+    <option value="minor">מינור</option>
+    <option value="hijaz">חיג׳אז</option>
+  </select>
+  <button id="flip">⇆ מצלמה</button>
+</div>
+
+<div id="intro"><div class="card">
+  <svg class="harp" viewBox="0 0 180 90" aria-hidden="true">
+    <g stroke-width="2.4" stroke-linecap="round">
+      <line x1="10" y1="80" x2="170" y2="20" stroke="#ffd166"/><line x1="10" y1="60" x2="170" y2="40" stroke="#8fd3ff" opacity=".85"/>
+      <line x1="20" y1="30" x2="160" y2="75" stroke="#ff7eb6" opacity=".75"/><line x1="30" y1="15" x2="150" y2="85" stroke="#7dffb0" opacity=".6"/>
+    </g>
+  </svg>
+  <h1>Pluck AR</h1>
+  <p><b>play strings of light</b></p>
+  <p>פותחים מיתרים של אור בין האצבעות ומנגנים עליהם באוויר.</p>
+  <ol>
+    <li><b>צובטים</b> (אגודל + אצבע מורה) בשתי הידיים, מותחים ומשחררים. המיתר נשאר באוויר.</li>
+    <li>אפשר גם לצבוט ביד אחת, לגרור ולשחרר.</li>
+    <li>מעבירים <b>אצבע מורה פתוחה</b> דרך מיתר והוא מנגן. אפשר גם לגעת או להחליק על המסך.</li>
+    <li>מיתר ארוך = צליל נמוך. לכל מיתר חדש יש צבע וכלי משלו.</li>
+  </ol>
+  <button id="go">התחל לנגן</button><br>
+  <button id="touchOnly">המשך בלי מצלמה (מגע בלבד)</button>
+  <div id="msg"></div>
+  <p class="small">באייפון: אם אין צליל, בדוק שהווליום פתוח.</p>
+</div></div>
+
+<script type="module">
+{
+const V = document.getElementById('v'), C = document.getElementById('c'), X = C.getContext('2d', { alpha: false });
+const statusEl = document.getElementById('status'), countEl = document.getElementById('count'), msg = document.getElementById('msg'), toastEl = document.getElementById('toast');
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- state ---------- */
+const strings = [], parts = [], rings = [];
+let tracked = [], draft = null, needRelease = false, created = 0, hid = 0;
+let W = 0, H = 0, DPR = 1;
+const coarse = matchMedia('(pointer: coarse)').matches;
+let dprCap = coarse ? 1.5 : 2;
+
+/* ---------- sizing (keeps strings in place on rotate / resize) ---------- */
+function resize() {
+  const oW = W, oH = H;
+  DPR = Math.min(devicePixelRatio || 1, dprCap);
+  W = innerWidth; H = innerHeight;
+  C.width = Math.round(W * DPR); C.height = Math.round(H * DPR);
+  X.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (oW && oH && (oW !== W || oH !== H)) {
+    // keep shape and notes: recenter, shrink only if needed to fit
+    const k = Math.min(1, W / oW, H / oH), mv = p => { p.x = (p.x - oW / 2) * k + W / 2; p.y = (p.y - oH / 2) * k + H / 2; };
+    for (const s of strings) { mv(s.a); mv(s.b); s.len = D(s.a, s.b); }
+    draft = null; tracked = [];
+  }
+}
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+resize();
+
+let toastT = 0;
+function toast(t, ms = 2600) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), ms); }
+function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- audio ---------- */
+let AC = null, master = null;
+const bufCache = new Map(), voices = [];
+const INSTR = {
+  harp:    { name: 'נבל',    gain: 1.0, dur: 3.2 },
+  bell:    { name: 'פעמון',  gain: 0.55, dur: 4.0 },
+  guitar:  { name: 'גיטרה',  gain: 1.0, dur: 2.4 },
+  synth:   { name: 'סינת׳',  gain: 0.5, dur: 2.2 },
+  marimba: { name: 'מרימבה', gain: 0.9, dur: 1.6 }
+};
+const INST_ORDER = ['harp', 'bell', 'guitar', 'synth', 'marimba'];
+let instChoice = 'auto';
+
+function initAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (AC) { if (AC.state !== 'running') AC.resume().catch(() => {}); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  AC = new Ctx({ latencyHint: 'interactive' });
+  master = AC.createGain(); master.gain.value = 0.8;
+  const comp = AC.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 4;
+  const delay = AC.createDelay(1), fb = AC.createGain(), wet = AC.createGain(), lp = AC.createBiquadFilter();
+  delay.delayTime.value = 0.23; fb.gain.value = 0.3; wet.gain.value = 0.2; lp.type = 'lowpass'; lp.frequency.value = 2400;
+  master.connect(comp); master.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(comp);
+  comp.connect(AC.destination);
+  // iOS unlock: play one silent sample inside the user gesture
+  const sb = AC.createBuffer(1, 1, AC.sampleRate), s = AC.createBufferSource(); s.buffer = sb; s.connect(AC.destination); s.start(0);
+  AC.resume().catch(() => {});
+}
+
+function makeBuf(kind, freq) {
+  const key = kind + Math.round(freq * 10);
+  if (bufCache.has(key)) return bufCache.get(key);
+  const sr = AC.sampleRate, len = Math.floor(sr * INSTR[kind].dur);
+  const buf = AC.createBuffer(1, len, sr), y = buf.getChannelData(0);
+  if (kind === 'harp' || kind === 'guitar') {
+    // Karplus-Strong plucked string
+    const N = Math.max(2, Math.round(sr / freq)), sm = kind === 'harp' ? 0.35 : 0.62;
+    let p = 0, m = 0;
+    for (let i = 0; i < N; i++) { p = p * sm + (Math.random() * 2 - 1) * (1 - sm); y[i] = p; m += p; }
+    m /= N; for (let i = 0; i < N; i++) y[i] -= m;
+    const t60 = kind === 'harp' ? 2.6 : 1.5, g = Math.pow(0.001, 1 / (freq * t60));
+    for (let i = N; i < len; i++) y[i] = g * 0.5 * (y[i - N] + y[i - N + 1]);
+  } else {
+    let partials, base;
+    if (kind === 'bell') { partials = [[1, 1, 1], [2, .55, .6], [2.76, .45, .45], [5.4, .22, .25], [8.93, .1, .15]]; base = 1.6 * Math.pow(440 / freq, .25); }
+    else if (kind === 'marimba') { partials = [[1, 1, 1], [3.93, .3, .18], [9.2, .08, .08]]; base = 0.55 * Math.pow(220 / freq, .4); }
+    else { partials = []; const Hn = Math.min(14, Math.floor(sr * .45 / freq)); for (let h = 1; h <= Hn; h++) partials.push([h, 1 / h, 1.6 / (1 + .45 * h)]); base = 1;
+           partials.push([1.006, .5, 1.2]); }
+    for (const [r, a, ds] of partials) {
+      const f = freq * r; if (f > sr * 0.45) continue;
+      const w = 2 * Math.PI * f / sr, k = Math.exp(-1 / (sr * base * ds));
+      let env = a;
+      for (let i = 0; i < len; i++) { y[i] += env * Math.sin(w * i); env *= k; if (env < 1e-5) break; }
+    }
+    const atk = Math.floor(sr * (kind === 'synth' ? .006 : .003));
+    for (let i = 0; i < atk; i++) y[i] *= i / atk;
+  }
+  let peak = 0; for (let i = 0; i < len; i++) { const v = Math.abs(y[i]); if (v > peak) peak = v; }
+  if (peak > 0) for (let i = 0; i < len; i++) y[i] /= peak;
+  const fade = Math.floor(sr * .06); for (let i = 0; i < fade; i++) y[len - 1 - i] *= i / fade;
+  bufCache.set(key, buf); return buf;
+}
+
+function play(kind, freq, vel, panX) {
+  if (!AC) return;
+  if (AC.state !== 'running') AC.resume().catch(() => {});
+  const src = AC.createBufferSource(); src.buffer = makeBuf(kind, freq);
+  const g = AC.createGain(); g.gain.value = (0.18 + 0.6 * vel) * INSTR[kind].gain;
+  src.connect(g);
+  let out = g;
+  if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = clamp(panX * 1.6 - 0.8, -1, 1); g.connect(p); out = p; }
+  out.connect(master); src.start();
+  const v = { src, g };
+  voices.push(v);
+  src.onended = () => { try { out.disconnect(); } catch (e) {} const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1); };
+  if (voices.length > 28) { const o = voices.shift(); try { o.g.gain.setTargetAtTime(0, AC.currentTime, .02); o.src.stop(AC.currentTime + .12); } catch (e) {} }
+}
+
+/* ---------- musical mapping ---------- */
+const SCALES = { pent: [0, 2, 4, 7, 9], major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
+const NAMES = ['דו', 'דו#', 'רה', 'רה#', 'מי', 'פה', 'פה#', 'סול', 'סול#', 'לה', 'לה#', 'סי'];
+let scaleKey = 'pent';
+function noteFor(len) {
+  const st = SCALES[scaleKey], notes = [];
+  for (let o = 0; o < 3; o++) for (const s of st) notes.push(48 + o * 12 + s);
+  notes.push(84);
+  const t = clamp((len / Math.hypot(W, H) - 0.07) / 0.6, 0, 1);
+  const midi = notes[Math.round((1 - t) * (notes.length - 1))];
+  return { midi, freq: 440 * 2 ** ((midi - 69) / 12), name: NAMES[midi % 12] + (Math.floor(midi / 12) - 1) };
+}
+const PALETTE = [48, 195, 330, 140, 275, 18, 172, 300, 90, 225];
+const nextLook = () => ({ hue: PALETTE[created % PALETTE.length], inst: instChoice === 'auto' ? INST_ORDER[created % INST_ORDER.length] : instChoice });
+
+/* ---------- strings ---------- */
+const MAX_STRINGS = 16;
+function addString(a, b, silent) {
+  const len = D(a, b);
+  if (len < 60) return null;
+  if (strings.length >= MAX_STRINGS) { strings.shift(); toast('הגעת ל-16 מיתרים, הישן ביותר הוסר'); }
+  const look = nextLook(); created++;
+  const s = { a: { ...a }, b: { ...b }, len, ...noteFor(len), ...look, amp: 0, phase: 0, last: 0, zap: 0, seed: Math.random() * 10, born: performance.now() };
+  strings.push(s);
+  if (!silent) { pluck(s, 0.65); buzz(18); }
+  updateCount();
+  return s;
+}
+function retune() { for (const s of strings) Object.assign(s, noteFor(s.len)); }
+function updateCount() { countEl.textContent = strings.length ? strings.length + ' מיתרים' : ''; }
+function pluck(s, vel, at) {
+  const now = performance.now();
+  if (now - s.last < 80) return;
+  s.last = now; s.amp = Math.max(s.amp, 8 + 18 * vel); s.phase = 0; s.zap = 1;
+  const mid = lerp(s.a, s.b, .5);
+  play(s.inst, s.freq, vel, mid.x / W);
+  const p = at || mid;
+  sparks(p, s.hue, 8 + Math.round(16 * vel), 2 + 5 * vel);
+  rings.push({ x: p.x, y: p.y, r: 4, life: 1, hue: s.hue, w: 1 + 3 * vel });
+  buzz(Math.round(6 + 12 * vel));
+}
+
+function cross(p1, p2, q1, q2) {
+  const d = (p2.x - p1.x) * (q2.y - q1.y) - (p2.y - p1.y) * (q2.x - q1.x);
+  if (Math.abs(d) < 1e-6) return null;
+  const t = ((q1.x - p1.x) * (q2.y - q1.y) - (q1.y - p1.y) * (q2.x - q1.x)) / d;
+  const u = ((q1.x - p1.x) * (p2.y - p1.y) - (q1.y - p1.y) * (p2.x - p1.x)) / d;
+  return (t >= 0 && t <= 1 && u >= 0.03 && u <= 0.97) ? lerp(q1, q2, u) : null;
+}
+function strum(p, q, speed) {
+  const vel = clamp(speed / (Math.min(W, H) * 0.06), 0.15, 1);
+  for (const s of strings) { const hit = cross(p, q, s.a, s.b); if (hit) pluck(s, vel, hit); }
+}
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return { d: Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t), t };
+}
+
+/* ---------- particles ---------- */
+function sparks(p, hue, n, power) {
+  for (let i = 0; i < n && parts.length < 320; i++) {
+    const a = Math.random() * 6.283, v = (0.4 + Math.random()) * power;
+    parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, hue: hue + (Math.random() * 30 - 15) });
+  }
+}
+function drawSparks(k) {
+  X.lineCap = 'round';
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.x += p.vx * k; p.y += p.vy * k;
+    const f = Math.pow(0.94, k); p.vx *= f; p.vy = p.vy * f + 0.12 * k; p.life -= 0.035 * k;
+    if (p.life <= 0) { parts.splice(i, 1); continue; }
+    X.strokeStyle = `hsla(${p.hue},100%,${70 + 25 * p.life}%,${p.life})`; X.lineWidth = 1.2 + 1.5 * p.life;
+    X.beginPath(); X.moveTo(p.x, p.y); X.lineTo(p.x - p.vx * 2.5, p.y - p.vy * 2.5); X.stroke();
+  }
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.r += 3.2 * k; r.life -= 0.045 * k;
+    if (r.life <= 0) { rings.splice(i, 1); continue; }
+    X.strokeStyle = `hsla(${r.hue},100%,75%,${r.life * .7})`; X.lineWidth = r.w * r.life + .5;
+    X.beginPath(); X.arc(r.x, r.y, r.r, 0, 6.283); X.stroke();
+  }
+}
+
+/* ---------- vibrating light string ---------- */
+const pts = [];
+function stringPath(a, b, amp, phase, jitter, seed, t) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const n = clamp(Math.round(L / 9), 12, 70);
+  pts.length = 0;
+  const breathe = Math.sin(t * 0.0021 + seed) * 0.9;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, env = Math.sin(Math.PI * u);
+    let off = 0;
+    if (i > 0 && i < n) {
+      off = amp * (env * Math.sin(phase) + 0.32 * Math.sin(2 * Math.PI * u) * Math.sin(2 * phase + 0.7))
+          + breathe * env
+          + (Math.random() * 2 - 1) * jitter * (0.3 + env);
+    }
+    pts.push(a.x + dx * u + nx * off, a.y + dy * u + ny * off);
+  }
+  return { dx, dy };
+}
+function strokePts(style, width) {
+  X.beginPath(); X.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) X.lineTo(pts[i], pts[i + 1]);
+  X.strokeStyle = style; X.lineWidth = width; X.stroke();
+}
+function drawLightString(a, b, hue, amp, phase, energy, seed, t) {
+  const { dx, dy } = stringPath(a, b, amp, phase, 0.5 + energy * 5, seed, t);
+  X.lineCap = 'round'; X.lineJoin = 'round';
+  strokePts(`hsla(${hue},100%,58%,${0.08 + 0.2 * energy})`, 14 + 16 * energy);
+  strokePts(`hsla(${hue},100%,64%,${0.32 + 0.4 * energy})`, 4 + 3.5 * energy);
+  strokePts(`hsla(${hue},100%,93%,.95)`, 1.4 + 1.3 * energy);
+  if (energy > 0.25 && Math.random() < 0.2 + 0.6 * energy) {
+    const k = 2 * (1 + Math.floor(Math.random() * (pts.length / 2 - 2)));
+    const px = pts[k], py = pts[k + 1];
+    const len = 10 + Math.random() * 26 * energy, ang = Math.atan2(dy, dx) + (Math.random() < .5 ? 1 : -1) * (0.6 + Math.random());
+    X.beginPath(); X.moveTo(px, py);
+    X.lineTo(px + Math.cos(ang) * len * .5 + (Math.random() - .5) * 8, py + Math.sin(ang) * len * .5 + (Math.random() - .5) * 8);
+    X.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+    X.strokeStyle = `hsla(${hue},100%,85%,${0.4 + 0.5 * energy})`; X.lineWidth = 1.2; X.stroke();
+  }
+}
+function orb(p, hue, r) {
+  const g = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+  g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.25, `hsla(${hue},100%,70%,.7)`); g.addColorStop(1, `hsla(${hue},100%,50%,0)`);
+  X.fillStyle = g; X.beginPath(); X.arc(p.x, p.y, r, 0, 6.283); X.fill();
+}
+function label(text, x, y, hue, size) {
+  X.direction = 'ltr'; X.textAlign = 'left'; X.textBaseline = 'alphabetic';
+  X.font = `600 ${size}px system-ui,-apple-system,sans-serif`;
+  X.fillStyle = `hsla(${hue},100%,88%,.92)`;
+  X.fillText(text, clamp(x, 6, W - 90), clamp(y, 30, H - 8));
+}
+
+/* ---------- hand tracking ---------- */
+let landmarker = null, facing = 'user', stream = null, lastVT = -1, everSawHand = false, lastDetect = 0;
+let modelP = null;
+// Bundled copy first (APK / Pages build: works offline), CDN as fallback
+const MP_LOCAL = new URL('vendor/', location.href).href;
+const MP_CDN = { lib: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/',
+  model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' };
+async function loadModel() {
+  let vision, wasm, model;
+  try {
+    vision = await import(MP_LOCAL + 'vision_bundle.mjs');
+    wasm = MP_LOCAL + 'wasm'; model = MP_LOCAL + 'hand_landmarker.task';
+    const r = await fetch(model); try { r.body && r.body.cancel(); } catch (_) {} if (!r.ok) throw new Error('no local model');
+  } catch (e) {
+    vision = await import(MP_CDN.lib + 'vision_bundle.mjs');
+    wasm = MP_CDN.lib + 'wasm'; model = MP_CDN.model;
+  }
+  const files = await vision.FilesetResolver.forVisionTasks(wasm);
+  const opts = delegate => ({
+    baseOptions: { modelAssetPath: model, delegate },
+    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  try { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
+  catch (e) { landmarker = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
+}
+modelP = loadModel().catch(e => { console.error(e); throw e; });
+modelP.catch(() => {});
+
+async function startCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } });
+  V.srcObject = stream;
+  await V.play();
+  lastVT = -1; tracked = []; draft = null; needRelease = false;
+}
+
+function geom() {
+  const vw = V.videoWidth || 640, vh = V.videoHeight || 480, s = Math.max(W / vw, H / vh);
+  return { vw, vh, s, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2 };
+}
+function toScreen(lm, g) {
+  let x = g.ox + lm.x * g.vw * g.s;
+  if (facing === 'user') x = W - x;
+  return { x, y: g.oy + lm.y * g.vh * g.s };
+}
+
+function track(t) {
+  if (!landmarker || V.readyState < 2 || V.currentTime === lastVT) return;
+  lastVT = V.currentTime;
+  const ts = Math.max(performance.now(), lastDetect + 1); lastDetect = ts;
+  const res = landmarker.detectForVideo(V, ts);
+  const g = geom();
+  const dets = (res.landmarks || []).map(lms => {
+    const p = lms.map(l => toScreen(l, g));
+    const size = D(p[0], p[9]) || 1;
+    return { pts: p, size, ratio: D(p[4], p[8]) / size, rawTip: p[8], rawPin: lerp(p[4], p[8], 0.5), wrist: p[0] };
+  });
+  // match detections to previous hands by nearest wrist (stable ids, no left/right swaps)
+  const pairs = [];
+  dets.forEach((d, di) => tracked.forEach((h, hi) => pairs.push({ di, hi, dist: D(d.wrist, h.wrist) })));
+  pairs.sort((a, b) => a.dist - b.dist);
+  const dUsed = new Set(), hUsed = new Set(), match = new Map();
+  for (const p of pairs) {
+    if (dUsed.has(p.di) || hUsed.has(p.hi)) continue;
+    if (p.dist > Math.max(140, dets[p.di].size * 2.5)) continue;
+    dUsed.add(p.di); hUsed.add(p.hi); match.set(p.di, tracked[p.hi]);
+  }
+  const next = [];
+  const maxJump = Math.max(W, H) * 0.3;
+  dets.forEach((d, di) => {
+    const prev = match.get(di);
+    const pinch = prev?.pinch ? d.ratio < 0.42 : d.ratio < 0.28;
+    const tip = prev ? lerp(prev.tip, d.rawTip, 0.7) : d.rawTip;
+    const pin = prev ? lerp(prev.pin, d.rawPin, 0.6) : d.rawPin;
+    const h = { id: prev ? prev.id : ++hid, wrist: d.wrist, tip, pin, pinch, pts: d.pts, size: d.size, age: prev ? prev.age + 1 : 0, lost: 0 };
+    if (prev && !prev.lost && !pinch && !prev.pinch && h.age > 2) {
+      const sp = D(prev.tip, tip);
+      if (sp > 1.5 && sp < maxJump) strum(prev.tip, tip, sp);
+    }
+    next.push(h);
+  });
+  // keep briefly-lost hands for a few frames so a dropped frame doesn't end a stretch
+  tracked.forEach((h, hi) => { if (!hUsed.has(hi) && h.lost < 4) next.push({ ...h, lost: h.lost + 1 }); });
+  tracked = next;
+
+  if (dets.length && !everSawHand) { everSawHand = true; toast('צבוט אגודל + אצבע בשתי הידיים ומתח מיתר'); }
+
+  const pinching = tracked.filter(h => h.pinch).sort((a, b) => a.id - b.id);
+  if (needRelease) { if (!pinching.length) needRelease = false; else { draft = null; setStatus(); return; } }
+  if (pinching.length >= 2) draft = { a: pinching[0].pin, b: pinching[1].pin, two: true, midi: draft?.midi };
+  else if (pinching.length === 1) {
+    if (draft?.two) { addString(draft.a, draft.b); draft = null; needRelease = true; }
+    else if (!draft) draft = { a: { ...pinching[0].pin }, b: pinching[0].pin, two: false };
+    else draft.b = pinching[0].pin;
+  } else if (draft) { addString(draft.a, draft.b); draft = null; }
+  setStatus();
+}
+function setStatus() {
+  const live = tracked.filter(h => !h.lost).length;
+  statusEl.textContent = !landmarker ? 'טוען זיהוי ידיים…' : draft ? 'מותח מיתר…' : live ? 'ידיים: ' + live : 'הכנס ידיים לפריים';
+}
+
+/* ---------- drawing ---------- */
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let camOn = false;
+function drawVideo() {
+  if (!camOn || V.readyState < 2) return;
+  const g = geom();
+  X.save();
+  if (facing === 'user') { X.translate(W, 0); X.scale(-1, 1); }
+  X.drawImage(V, g.ox, g.oy, g.vw * g.s, g.vh * g.s);
+  X.restore();
+  X.fillStyle = 'rgba(7,8,13,.3)'; X.fillRect(0, 0, W, H);
+}
+function drawHands(t) {
+  for (const h of tracked) {
+    if (h.lost) continue;
+    X.strokeStyle = 'rgba(255,255,255,.22)'; X.lineWidth = 1.5; X.lineCap = 'round';
+    X.beginPath(); for (const [a, b] of BONES) { X.moveTo(h.pts[a].x, h.pts[a].y); X.lineTo(h.pts[b].x, h.pts[b].y); } X.stroke();
+    X.fillStyle = 'rgba(255,255,255,.5)';
+    for (const p of h.pts) { X.beginPath(); X.arc(p.x, p.y, 2, 0, 6.283); X.fill(); }
+  }
+}
+function drawHandGlow(t) {
+  for (const h of tracked) {
+    if (h.lost) continue;
+    if (h.pinch) {
+      const r = 15 + Math.sin(t * 0.012) * 3;
+      X.strokeStyle = 'rgba(255,209,102,.9)'; X.lineWidth = 2.5; X.beginPath(); X.arc(h.pin.x, h.pin.y, r, 0, 6.283); X.stroke();
+      orb(h.pin, 45, 20);
+    } else orb(h.tip, 190, 16);
+  }
+}
+let lastTick = 0;
+function drawDraft(t) {
+  const n = noteFor(D(draft.a, draft.b)), look = nextLook();
+  if (draft.midi !== n.midi) {
+    const now = performance.now();
+    if (now - lastTick > 90) { lastTick = now; play(look.inst, n.freq, 0.08, ((draft.a.x + draft.b.x) / 2) / W); }
+    draft.midi = n.midi;
+  }
+  drawLightString(draft.a, draft.b, look.hue, 3 + Math.sin(t * 0.03) * 2.5, t * 0.05, 0.75, 1, t);
+  orb(draft.a, look.hue, 24); orb(draft.b, look.hue, 24);
+  if (Math.random() < 0.4) sparks(Math.random() < .5 ? draft.a : draft.b, look.hue, 2, 2.5);
+  const mx = (draft.a.x + draft.b.x) / 2, my = (draft.a.y + draft.b.y) / 2;
+  label(n.name + ' · ' + INSTR[look.inst].name, mx + 12, my - 16, look.hue, 16);
+}
+function drawStrings(t, k) {
+  for (const s of strings) {
+    const energy = Math.min(1, s.amp / 16);
+    s.zap *= Math.pow(0.9, k);
+    const intro = Math.min(1, (t - s.born) / 260);
+    const b = intro < 1 ? lerp(s.a, s.b, 0.5 + 0.5 * intro) : s.b, a = intro < 1 ? lerp(s.b, s.a, 0.5 + 0.5 * intro) : s.a;
+    drawLightString(a, b, s.hue, s.amp, s.phase, Math.max(energy, s.zap * .8), s.seed, t);
+    const pr = 9 + 7 * energy + Math.sin(t * 0.004 + s.seed) * 1.5;
+    orb(a, s.hue, pr); orb(b, s.hue, pr);
+    if (Math.random() < (0.01 + energy * 0.25) * k) sparks(Math.random() < .5 ? s.a : s.b, s.hue, 2, 2.5);
+    s.phase += 0.9 * k; s.amp *= Math.pow(0.955, k); if (s.amp < 0.15) s.amp = 0;
+  }
+}
+function drawLabels() {
+  for (const s of strings) {
+    const lp = s.a.x < s.b.x ? s.a : s.b;
+    label(s.name, lp.x + 12, lp.y - 14, s.hue, 12);
+  }
+}
+
+let lastT = 0, emaDt = 16.7, slowFrames = 0, running = false;
+function frame(t) {
+  const dt = lastT ? Math.min(50, t - lastT) : 16.7; lastT = t;
+  const k = dt / 16.67;
+  emaDt = emaDt * 0.95 + dt * 0.05;
+  if (emaDt > 27 && DPR > 1) { if (++slowFrames > 90) { dprCap = 1; resize(); slowFrames = 0; } } else slowFrames = 0;
+  try { track(t); } catch (e) { console.warn(e); }
+  X.globalCompositeOperation = 'source-over';
+  X.fillStyle = '#07080d'; X.fillRect(0, 0, W, H);
+  drawVideo();
+  drawHands(t);
+  X.globalCompositeOperation = 'lighter';
+  drawStrings(t, k);
+  if (draft) drawDraft(t);
+  drawHandGlow(t);
+  drawSparks(k);
+  X.globalCompositeOperation = 'source-over';
+  drawLabels();
+  requestAnimationFrame(frame);
+}
+function startLoop() { if (running) return; running = true; requestAnimationFrame(frame); }
+
+/* ---------- touch: tap a string or swipe across ---------- */
+const touchPrev = new Map();
+C.addEventListener('pointerdown', e => {
+  e.preventDefault(); initAudio();
+  const p = { x: e.clientX, y: e.clientY };
+  touchPrev.set(e.pointerId, p);
+  let best = null, bd = 30;
+  for (const s of strings) { const r = segDist(p, s.a, s.b); if (r.d < bd && r.t > .03 && r.t < .97) { bd = r.d; best = s; } }
+  if (best) pluck(best, 0.6, p);
+});
+C.addEventListener('pointermove', e => {
+  const p = touchPrev.get(e.pointerId); if (!p) return;
+  const q = { x: e.clientX, y: e.clientY }; strum(p, q, D(p, q)); touchPrev.set(e.pointerId, q);
+});
+const endTouch = e => touchPrev.delete(e.pointerId);
+C.addEventListener('pointerup', endTouch); C.addEventListener('pointercancel', endTouch);
+
+/* ---------- controls ---------- */
+document.getElementById('undo').onclick = () => { strings.pop(); updateCount(); };
+document.getElementById('clear').onclick = () => { strings.length = 0; updateCount(); };
+document.getElementById('scale').onchange = e => { scaleKey = e.target.value; retune(); strings.forEach((s, i) => setTimeout(() => pluck(s, .4), i * 70)); };
+document.getElementById('inst').onchange = e => { instChoice = e.target.value; };
+document.getElementById('demo').onclick = () => {
+  initAudio();
+  const n = 6, cx = W / 2, top = H * 0.24, gap = Math.min(H * 0.075, 70), made = [];
+  for (let i = 0; i < n; i++) {
+    const half = Math.min(W * 0.44, H * 0.3) * (1 - i * 0.12), ang = (i % 2 ? 1 : -1) * 0.12, y = top + i * gap;
+    const s = addString({ x: cx - Math.cos(ang) * half, y: y - Math.sin(ang) * half }, { x: cx + Math.cos(ang) * half, y: y + Math.sin(ang) * half }, true);
+    if (s) made.push(s);
+  }
+  made.forEach((s, i) => setTimeout(() => pluck(s, .55), i * 110));
+};
+document.getElementById('flip').onclick = async () => {
+  facing = facing === 'user' ? 'environment' : 'user';
+  try { await startCam(); } catch (e) { facing = facing === 'user' ? 'environment' : 'user'; toast('לא הצלחתי להחליף מצלמה'); }
+};
+
+/* ---------- keep the phone awake, recover after app switch ---------- */
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  keepAwake();
+  if (AC && AC.state !== 'running') AC.resume().catch(() => {});
+  if (camOn) {
+    const dead = !stream || stream.getVideoTracks().every(t => t.readyState === 'ended');
+    try { if (dead) await startCam(); else await V.play(); } catch (e) {}
+  }
+});
+
+/* ---------- start ---------- */
+function begin() {
+  document.getElementById('intro').style.display = 'none';
+  keepAwake(); startLoop();
+}
+document.getElementById('go').onclick = async () => {
+  initAudio();
+  msg.textContent = '';
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    msg.textContent = 'המצלמה עובדת רק בכתובת https. פתח את הדף מאתר מאובטח.';
+    document.getElementById('touchOnly').style.display = 'inline-block'; return;
+  }
+  try { await startCam(); }
+  catch (e) {
+    msg.textContent = 'אין גישה למצלמה. אשר הרשאה בהגדרות הדפדפן ונסה שוב.';
+    document.getElementById('touchOnly').style.display = 'inline-block'; return;
+  }
+  camOn = true; begin(); setStatus();
+  try { await modelP; setStatus(); }
+  catch (e) { statusEl.textContent = 'זיהוי הידיים לא נטען. בדוק חיבור לאינטרנט'; toast('אפשר עדיין לנגן במגע על המסך', 4000); }
+};
+document.getElementById('touchOnly').onclick = () => {
+  initAudio(); begin(); statusEl.textContent = 'מצב מגע';
+  document.getElementById('demo').click();
+  toast('החלק אצבע על המיתרים כדי לנגן');
+};
+}
+</script>
+</body>
+</html>

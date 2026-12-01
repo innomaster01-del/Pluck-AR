@@ -1,0 +1,10 @@
+{
+  "appId": "com.innomaster.pluckar",
+  "appName": "Pluck AR",
+  "webDir": "www",
+  "backgroundColor": "#07080d",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto",
+    "allowMixedContent": false
+  }
+}
